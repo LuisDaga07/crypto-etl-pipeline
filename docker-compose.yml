@@ -1,4 +1,4 @@
-version: '3.8'
+#version: '3.8'
 
 services:
   postgres:
@@ -18,7 +18,7 @@ services:
       retries: 5
 
   airflow-init:
-    image: apache/airflow:2.8.1
+    build: .
     depends_on:
       postgres:
         condition: service_healthy
@@ -41,7 +41,7 @@ services:
       - airflow_logs:/opt/airflow/logs
 
   airflow-webserver:
-    image: apache/airflow:2.8.1
+    build: .
     depends_on:
       - airflow-init
     env_file: .env
@@ -58,7 +58,7 @@ services:
       - airflow_logs:/opt/airflow/logs
 
   airflow-scheduler:
-    image: apache/airflow:2.8.1
+    build: .
     depends_on:
       - airflow-init
     env_file: .env

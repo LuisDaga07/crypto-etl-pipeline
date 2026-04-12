@@ -48,14 +48,16 @@ def task_extract(**context) -> None:
 
 
 def task_transform(**context) -> None:
-    """Transforma datos crudos y los guarda en XCom."""
     raw_data = context["task_instance"].xcom_pull(
         task_ids="extract_market_data", key="raw_data"
     )
 
     df = transform_market_data(raw_data)
 
-    # Pasar DataFrame como dict (XCom serializa JSON)
+    # Convertir todas las columnas datetime a string para XCom
+    for col in df.select_dtypes(include=["datetime64[ns, UTC]", "datetimetz"]).columns:
+        df[col] = df[col].astype(str)
+
     context["task_instance"].xcom_push(
         key="processed_data",
         value=df.to_dict(orient="records")

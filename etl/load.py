@@ -94,13 +94,6 @@ def _get_engine():
 
 
 def load_to_postgres(df: pd.DataFrame, table: str) -> int:
-    """
-    Carga datos a PostgreSQL con upsert (INSERT ... ON CONFLICT DO UPDATE).
-    Garantiza idempotencia — si el pipeline corre dos veces, no duplica datos.
-
-    Returns:
-        Número de registros insertados/actualizados
-    """
     if df.empty:
         logger.warning(f"DataFrame vacío, nada que cargar en {table}")
         return 0
@@ -112,18 +105,18 @@ def load_to_postgres(df: pd.DataFrame, table: str) -> int:
         temp_table = f"tmp_{table}_{datetime.now().strftime('%H%M%S')}"
         df.to_sql(temp_table, conn, if_exists="replace", index=False, method="multi")
 
-        # Upsert: insertar o actualizar si ya existe el coin_id + fecha
+        # Obtener columnas del DataFrame
+        cols = ", ".join(df.columns.tolist())
+        update_cols = ", ".join([
+            f"{c} = EXCLUDED.{c}" for c in df.columns
+            if c not in ["coin_id", "extracted_at"]
+        ])
+
         upsert_sql = f"""
-            INSERT INTO {table}
-            SELECT * FROM {temp_table}
-            ON CONFLICT (coin_id, extracted_at::date)
-            DO UPDATE SET
-                price_usd             = EXCLUDED.price_usd,
-                market_cap_usd        = EXCLUDED.market_cap_usd,
-                volume_24h_usd        = EXCLUDED.volume_24h_usd,
-                price_change_pct_24h  = EXCLUDED.price_change_pct_24h,
-                price_change_pct_7d   = EXCLUDED.price_change_pct_7d,
-                processed_at          = EXCLUDED.processed_at;
+            INSERT INTO {table} ({cols})
+            SELECT {cols} FROM {temp_table}
+            ON CONFLICT (coin_id, extracted_at)
+            DO UPDATE SET {update_cols};
 
             DROP TABLE {temp_table};
         """
