@@ -51,7 +51,7 @@ jobs:
           DB_USER: test_user
           DB_PASSWORD: test_password
         run: |
-          pytest tests/ -v --tb=short --cov=etl --cov-report=term-missing
+          python -m pytest tests/ -v --tb=short --cov=etl --cov-report=term-missing
 
       - name: Upload coverage report
         uses: codecov/codecov-action@v4
@@ -79,10 +79,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: pip install apache-airflow==2.8.1
+      - run: pip install apache-airflow==2.8.1 loguru boto3 pandas requests psycopg2-binary sqlalchemy s3fs python-dotenv
       - name: Validate DAG syntax
         run: |
           python -c "
+          import sys
+          sys.path.insert(0, '.')
           from airflow.models import DagBag
           dagbag = DagBag(dag_folder='dags/', include_examples=False)
           assert not dagbag.import_errors, f'DAG errors: {dagbag.import_errors}'
